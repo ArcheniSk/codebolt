@@ -1,0 +1,54 @@
+# Render Blueprint for CodeBolt.
+#
+# One Docker service runs the Socket.IO realtime server plus the matchmaker,
+# finalizer and bot workers. The Next.js frontend lives on Vercel and the two
+# are joined by the Cloudflare Worker in infra/cloudflare-worker.
+#
+# Create the service with:  render blueprints:apply  (or "New Blueprint" in
+# the Render dashboard). Every `sync: false` value must be filled in once in
+# the dashboard; secrets are never committed.
+
+services:
+  - type: web
+    name: codebolt-realtime
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Same Neon database as the Vercel project (pooled connection string).
+      - key: DATABASE_URL
+        sync: false
+      # Must match the Vercel AUTH_SECRET exactly: the web app signs the
+      # /emit and /queue/* bridge calls with it, and the realtime server
+      # verifies player JWTs with it.
+      - key: AUTH_SECRET
+        sync: false
+      - key: NEXTAUTH_SECRET
+        sync: false
+      # Browser origin(s) allowed to open a Socket.IO connection. Comma
+      # separated. Use the Cloudflare Worker URL if the Worker is in front,
+      # otherwise the Vercel URL.
+      - key: REALTIME_CORS_ORIGIN
+        sync: false
+      # start-render.sh launches a local Redis inside the container.
+      - key: REDIS_URL
+        value: redis://127.0.0.1:6379
+      # Judge configuration is only needed by the bot worker if it evaluates
+      # submissions; the web app does the real judging on Vercel.
+      - key: JUDGE_BACKEND
+        value: sandbox
+      - key: JUDGE_SANDBOX_SNAPSHOT_ID
+        sync: false
+      - key: JUDGE_SANDBOX_REGION
+        value: iad1
+      # Optional bot identity overrides.
+      - key: BOT_EMAIL
+        value: bolt-bot@codebolt.dev
+      - key: BOT_USERNAME
+        value: CodeBolt-Bot

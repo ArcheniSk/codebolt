@@ -1,0 +1,159 @@
+# Local development infrastructure for CodeBolt.
+#
+# Services:
+#   - Postgres 16  (app database)
+#   - Redis 7      (matchmaking queue + Socket.IO)
+#   - Judge0 CE    (code execution engine — requires cgroups v1)
+#
+# IMPORTANT: Judge0 uses `isolate` for sandboxing, which needs cgroups v1.
+# On Ubuntu 24.04, add this GRUB boot parameter:
+#   systemd.unified_cgroup_hierarchy=0
+# Then run: sudo update-grub && sudo reboot
+#
+# Usage:
+#   docker compose up -d                          # start everything
+#   docker compose up -d judge0-server judge0-worker  # judge only
+#   docker compose down                           # stop (keeps data volumes)
+
+name: codebolt
+
+services:
+  # ── App infrastructure ──────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: codebolt-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: codebolt
+      POSTGRES_PASSWORD: codebolt_local
+      POSTGRES_DB: codebolt
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./.docker-data/postgres:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codebolt -d codebolt"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: codebolt-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "codebolt_redis_pass"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./.docker-data/redis:/data
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "codebolt_redis_pass", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── Judge0 CE (code execution engine) ──────────────────────────────
+  # Provides isolated sandboxed execution for C++, Python, Java.
+  # API docs: http://localhost:2358/docs
+
+  judge0-db:
+    image: postgres:16-alpine
+    container_name: codebolt-judge0-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: judge0
+      POSTGRES_PASSWORD: judge0_local
+      POSTGRES_DB: judge0
+    volumes:
+      - ./.docker-data/judge0-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U judge0 -d judge0"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  judge0-redis:
+    image: redis:7-alpine
+    container_name: codebolt-judge0-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - ./.docker-data/judge0-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  judge0-server:
+    image: mrkushalsm/judge0:latest
+    container_name: codebolt-judge0-server
+    restart: unless-stopped
+    privileged: true
+    depends_on:
+      judge0-db:
+        condition: service_healthy
+      judge0-redis:
+        condition: service_healthy
+    ports:
+      - "2358:2358"
+    volumes:
+      - ./judge0-cable.yml:/api/config/cable.yml:ro
+    environment:
+      DATABASE_URL: postgresql://judge0:judge0_local@judge0-db:5432/judge0
+      REDIS_URL: redis://judge0-redis:6379
+      REDIS_HOST: judge0-redis
+      REDIS_PORT: 6379
+      RAILS_ENV: production
+      RAILS_LOG_TO_STDOUT: "true"
+      SECRET_KEY_BASE: codebolt-judge0-secret-key-base-change-in-prod
+      ENABLE_CGROUP: "false"
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+    healthcheck:
+      test: ["CMD-SHELL", "/usr/bin/curl -sf http://localhost:2358/languages >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  judge0-worker:
+    image: mrkushalsm/judge0:latest
+    container_name: codebolt-judge0-worker
+    restart: unless-stopped
+    privileged: true
+    depends_on:
+      judge0-db:
+        condition: service_healthy
+      judge0-redis:
+        condition: service_healthy
+    command: ["./scripts/workers"]
+    volumes:
+      - ./judge0-cable.yml:/api/config/cable.yml:ro
+    environment:
+      DATABASE_URL: postgresql://judge0:judge0_local@judge0-db:5432/judge0
+      REDIS_URL: redis://judge0-redis:6379
+      REDIS_HOST: judge0-redis
+      REDIS_PORT: 6379
+      RAILS_ENV: production
+      RAILS_LOG_TO_STDOUT: "true"
+      SECRET_KEY_BASE: codebolt-judge0-secret-key-base-change-in-prod
+      ENABLE_CGROUP: "false"
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
