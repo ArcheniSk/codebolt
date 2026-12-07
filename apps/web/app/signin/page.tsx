@@ -9,7 +9,14 @@ import { TerminalWindow } from '@/components/TerminalWindow';
 function SignInForm() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const callbackUrl = searchParams.get('callbackUrl') ?? '/play';
+  const requestedCallback = searchParams.get('callbackUrl');
+  // Only allow same-origin relative paths, and stay on the current origin:
+  // NextAuth builds absolute *.vercel.app URLs behind the Cloudflare proxy, and
+  // following one would drop the session cookie set for the public host.
+  const callbackUrl =
+    requestedCallback && requestedCallback.startsWith('/') && !requestedCallback.startsWith('//')
+      ? requestedCallback
+      : '/play';
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   // Only show OAuth buttons for providers actually configured on the server
@@ -45,7 +52,7 @@ function SignInForm() {
         return;
       }
 
-      router.push(res?.url || callbackUrl);
+      router.push(callbackUrl);
     } catch {
       setError('network error. connection refused.');
       setLoading(false);
