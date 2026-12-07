@@ -250,6 +250,24 @@ Neon Postgres
 | Public entrypoint | Cloudflare Worker | `infra/cloudflare-worker/wrangler.toml`, `infra/cloudflare-worker/src/index.ts` |
 | Database | Neon Postgres | pooled URL on Vercel and Render; unpooled only for `prisma migrate deploy` |
 
+#### Live deployment (current)
+
+| Piece | URL |
+|-------|-----|
+| Public entrypoint (open this) | <https://codebolt.archenisk.workers.dev> |
+| Next.js app (Vercel) | <https://codebolt-tan.vercel.app> |
+| Realtime + workers (Render) | <https://codebolt-realtime.onrender.com> |
+| Database | Neon project `old-heart-37045984`, `us-east-1` |
+
+Open the Worker URL: it proxies `/socket.io/*` to Render and everything else
+to Vercel, and its 5-minute cron keeps the free Render service warm. The
+`*.vercel.app` host serves the site but cannot host the Socket.IO connection on
+its own.
+
+Render deploys are manual for API-created services. Connect the repository to
+the Render GitHub app (Service → Settings → Build & Deploy) if you want pushes
+to `master` to deploy automatically.
+
 #### 1. Database
 
 1. Create a Neon project (or install the Neon integration from the Vercel
