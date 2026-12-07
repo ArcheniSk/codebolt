@@ -47,3 +47,6 @@ apps/web/sandbox/
 
 # local docker volumes
 .docker-data/
+
+.vercel
+.neon
