@@ -13,7 +13,7 @@ services:
     name: codebolt-realtime
     runtime: docker
     plan: free
-    region: oregon
+    region: virginia
     dockerfilePath: ./Dockerfile.render
     dockerContext: .
     healthCheckPath: /health
