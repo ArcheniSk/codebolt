@@ -5,7 +5,7 @@ workers_dev = true
 
 [vars]
 # Replace after the Vercel and Render services are created.
-VERCEL_ORIGIN = "https://codebolt.vercel.app"
+VERCEL_ORIGIN = "https://codebolt-tan.vercel.app"
 REALTIME_ORIGIN = "https://codebolt-realtime.onrender.com"
 
 [triggers]
