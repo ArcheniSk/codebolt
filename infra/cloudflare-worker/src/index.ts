@@ -44,6 +44,12 @@ export default {
     headers.set('x-forwarded-host', url.host);
     headers.set('x-forwarded-proto', url.protocol.replace(':', ''));
 
+    // Keep the real client IP for rate limiting: Vercel rewrites
+    // x-forwarded-for to the proxy address, so pass Cloudflare's value along
+    // in x-real-ip, which the app checks first.
+    const clientIp = request.headers.get('cf-connecting-ip');
+    if (clientIp) headers.set('x-real-ip', clientIp);
+
     const init: RequestInit = {
       method: request.method,
       headers,
