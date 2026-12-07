@@ -40,7 +40,19 @@ async function run(
 
 async function main(): Promise<void> {
   console.log('[snapshot] creating Ubuntu sandbox...');
+  // Prefer an explicit access token when the three pieces are available
+  // (`vercel env pull` OIDC tokens are short-lived and do not always carry
+  // the scope the Sandbox API wants). Fall back to OIDC when they are not.
+  const credentials =
+    process.env.VERCEL_TOKEN && process.env.VERCEL_TEAM_ID && process.env.VERCEL_PROJECT_ID
+      ? {
+          token: process.env.VERCEL_TOKEN,
+          teamId: process.env.VERCEL_TEAM_ID,
+          projectId: process.env.VERCEL_PROJECT_ID,
+        }
+      : {};
   const sandbox = await Sandbox.create({
+    ...credentials,
     image: 'vercel/sandbox/ubuntu',
     timeout: 20 * 60_000,
     resources: { vcpus: 2 },
