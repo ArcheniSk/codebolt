@@ -20,6 +20,18 @@ const APP_URL = process.env.APP_URL ?? process.env.NEXTAUTH_URL ?? 'http://local
 export function middleware(request: NextRequest) {
   const { pathname, origin } = request.nextUrl;
 
+  // Requests proxied through the Cloudflare Worker carry the public host in
+  // `x-codebolt-host` (Vercel overwrites x-forwarded-host itself). Forward it
+  // as x-forwarded-host so NextAuth builds redirect URLs and sets cookies for
+  // the public origin instead of the *.vercel.app host.
+  const proxyHost = request.headers.get('x-codebolt-host');
+  const forwardedHeaders = new Headers(request.headers);
+  if (proxyHost) {
+    forwardedHeaders.set('x-forwarded-host', proxyHost);
+    forwardedHeaders.set('x-forwarded-proto', 'https');
+  }
+  const pass = () => NextResponse.next({ request: { headers: forwardedHeaders } });
+
   if (EXEMPT_ROUTES.test(pathname)) {
     // 1. Session cookie presence check
     const sessionToken = request.cookies.get('next-auth.session-token')?.value
@@ -47,7 +59,7 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  return pass();
 }
 
 export const config = {

@@ -38,6 +38,12 @@ export default {
     const headers = new Headers(request.headers);
     // Let the upstream set its own Host; the URL already determines it.
     headers.delete('host');
+    // NextAuth derives redirect and cookie URLs from these headers. Without
+    // them the app would build https://codebolt-tan.vercel.app URLs and bounce
+    // signed-in players off this origin, losing the session cookie.
+    headers.set('x-codebolt-host', url.host);
+    headers.set('x-forwarded-host', url.host);
+    headers.set('x-forwarded-proto', url.protocol.replace(':', ''));
 
     const init: RequestInit = {
       method: request.method,
