@@ -2,9 +2,9 @@ export function Footer() {
   return (
     <footer className="relative z-10 border-t border-green/10 bg-bg">
       <div className="mx-auto flex h-10 max-w-5xl items-center justify-center gap-3 px-6">
-        <span className="text-xs text-green/30">tokkenmaxxed with tears by vedang.</span>
+        <span className="text-xs text-green/30">tokkenmaxxed with tears by atharv.</span>
         <a
-          href="https://github.com/Vedang-P"
+          href="https://github.com/ArcheniSk"
           target="_blank"
           rel="noopener noreferrer"
           className="text-green/30 transition-colors hover:text-green/60"
