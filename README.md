@@ -381,7 +381,7 @@ git push origin master
 gcloud compute ssh cpb-web --zone=us-central1-a
 
 # Pull changes, rebuild, restart
-cd /home/vedang/cp-battle
+cd ~/codebolt
 git pull
 sudo docker build -t codebolt-web:latest .
 sudo docker compose --env-file .env.production -f deploy/docker-compose.web.yml \
@@ -398,7 +398,7 @@ sudo docker compose --env-file .env.production -f deploy/docker-compose.web.yml 
 ```bash
 # On the web VM. Run as root (-u root): the container's app user can't write
 # Prisma's engine cache, which fails the default-user invocation.
-cd /home/vedang/cp-battle
+cd ~/codebolt
 sudo docker compose --env-file .env.production -f deploy/docker-compose.web.yml \
   exec -u root -T web pnpm --filter @codebolt/db migrate:deploy
 ```
